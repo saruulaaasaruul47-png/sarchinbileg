@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+database/
+trained_model.json
+.env
