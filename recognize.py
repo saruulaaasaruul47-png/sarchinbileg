@@ -11,9 +11,42 @@ from PIL import Image, ImageTk
 # ================= CONFIG =================
 ZAGVAR_FILE = "trained_model.json"
 TANIGDAAGUI_NER = "Burtgelgui hereglegch"
+EMBEDDING_HEMJEE = (160, 160)
 
 NUUR_ILRUULEGCH = cv2.CascadeClassifier(
     cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+)
+
+
+def env_too_unshih(tulhuur_ner, anhdagch_utga, hamgiin_baga=0):
+    tuuhii_utga = os.getenv(tulhuur_ner, str(anhdagch_utga))
+    try:
+        too_utga = int(tuuhii_utga)
+    except ValueError:
+        too_utga = anhdagch_utga
+    return max(hamgiin_baga, too_utga)
+
+
+def env_float_unshih(tulhuur_ner, anhdagch_utga, hamgiin_baga=None, hamgiin_ih=None):
+    tuuhii_utga = os.getenv(tulhuur_ner, str(anhdagch_utga))
+    try:
+        float_utga = float(tuuhii_utga)
+    except ValueError:
+        float_utga = float(anhdagch_utga)
+
+    if hamgiin_baga is not None:
+        float_utga = max(float_utga, hamgiin_baga)
+    if hamgiin_ih is not None:
+        float_utga = min(float_utga, hamgiin_ih)
+    return float_utga
+
+
+TANILT_BOSGO = env_float_unshih("FR_RECOG_THRESHOLD", 0.78, hamgiin_baga=0.0, hamgiin_ih=1.0)
+YALGAA_BOSGO = env_float_unshih("FR_RECOG_MARGIN", 0.05, hamgiin_baga=0.0, hamgiin_ih=1.0)
+TOPK_DUNDAJ_HEMJEE = env_too_unshih("FR_RECOG_TOPK", 5, hamgiin_baga=1)
+MIN_NUUR_HEMJEE = env_too_unshih("FR_RECOG_FACE_MIN_SIZE", 80, hamgiin_baga=20)
+NUUR_PADDING_HARITSAA = env_float_unshih(
+    "FR_RECOG_FACE_PADDING", 0.15, hamgiin_baga=0.0, hamgiin_ih=0.5
 )
 
 
@@ -34,7 +67,7 @@ def model_achaalah():
         print("Model format buruu baina.")
         return {}
 
-    db = {}
+    humuusiin_embeddinguud = {}
     for d in data:
         if "name" not in d or "embedding" not in d:
             continue
@@ -45,8 +78,20 @@ def model_achaalah():
             continue
 
         emb /= norm
-        db.setdefault(d["name"], []).append(emb)
+        humuusiin_embeddinguud.setdefault(d["name"], []).append(emb)
 
+    db = {}
+    for ner, emb_jagsaalt in humuusiin_embeddinguud.items():
+        centroid = np.mean(np.stack(emb_jagsaalt, axis=0), axis=0)
+        centroid_norm = np.linalg.norm(centroid)
+        if centroid_norm == 0:
+            continue
+
+        centroid = centroid / centroid_norm
+        db[ner] = {"embeddings": emb_jagsaalt, "centroid": centroid.astype(np.float32)}
+
+    niit_embedding = sum(len(v["embeddings"]) for v in db.values())
+    print(f"Model load hiigdlee: {len(db)} hun, {niit_embedding} embedding")
     return db
 
 
@@ -60,25 +105,59 @@ def kamer_neeh():
 
 
 # ================= RECOGNITION =================
-def huniig_todorhoiloh(emb, db, threshold=0.7):
+def neg_hund_onoonii_tootsoo(emb, emb_jagsaalt, centroid, topk_hemjee):
+    sims = [float(np.dot(e, emb)) for e in emb_jagsaalt]
+    sims.sort(reverse=True)
+    ashiglah_topk = min(topk_hemjee, len(sims))
+    topk_dundaj = float(np.mean(sims[:ashiglah_topk]))
+    centroid_onoo = float(np.dot(centroid, emb))
+    # Top-k ni outlier-iin nuluug buuruulna, centroid ni niit huviirlittei niitsne.
+    niilber_onoo = (topk_dundaj * 0.7) + (centroid_onoo * 0.3)
+    return niilber_onoo
+
+
+def huniig_todorhoiloh(emb, db, threshold=TANILT_BOSGO, margin=YALGAA_BOSGO, topk=TOPK_DUNDAJ_HEMJEE):
     if not db:
         return TANIGDAAGUI_NER, 0
 
-    best_name = TANIGDAAGUI_NER
-    best_score = 0
+    onoony_ereglelt = []
+    for name, medeelel in db.items():
+        score = neg_hund_onoonii_tootsoo(
+            emb=emb,
+            emb_jagsaalt=medeelel["embeddings"],
+            centroid=medeelel["centroid"],
+            topk_hemjee=topk,
+        )
+        onoony_ereglelt.append((name, score))
 
-    for name, emb_list in db.items():
-        sims = [np.dot(e, emb) for e in emb_list]
-        score = max(sims)
+    onoony_ereglelt.sort(key=lambda item: item[1], reverse=True)
+    best_name, best_score = onoony_ereglelt[0]
 
-        if score > best_score:
-            best_score = score
-            best_name = name
+    if best_score < threshold:
+        return TANIGDAAGUI_NER, best_score
 
-    if best_score >= threshold:
-        return best_name, best_score
+    if len(onoony_ereglelt) > 1:
+        daraagiin_onoo = onoony_ereglelt[1][1]
+        if (best_score - daraagiin_onoo) < margin:
+            return TANIGDAAGUI_NER, best_score
 
-    return TANIGDAAGUI_NER, best_score
+    return best_name, best_score
+
+
+def nuur_tasalbar_beldeh(frame, x, y, w, h, padding_haritsaa=NUUR_PADDING_HARITSAA):
+    urgun_padding = int(w * padding_haritsaa)
+    undur_padding = int(h * padding_haritsaa)
+
+    x1 = max(0, x - urgun_padding)
+    y1 = max(0, y - undur_padding)
+    x2 = min(frame.shape[1], x + w + urgun_padding)
+    y2 = min(frame.shape[0], y + h + undur_padding)
+
+    nuur_tasalbar = frame[y1:y2, x1:x2]
+    if nuur_tasalbar.size == 0:
+        return None
+
+    return cv2.resize(nuur_tasalbar, EMBEDDING_HEMJEE)
 
 
 def neg_ner_neg_ur_dun(results):
@@ -108,10 +187,17 @@ def bugd_nuuriig_tanih(frame, db):
     results = []
 
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    faces = NUUR_ILRUULEGCH.detectMultiScale(gray, 1.1, 5)
+    faces = NUUR_ILRUULEGCH.detectMultiScale(
+        gray,
+        scaleFactor=1.1,
+        minNeighbors=5,
+        minSize=(MIN_NUUR_HEMJEE, MIN_NUUR_HEMJEE),
+    )
 
     for (x, y, w, h) in faces:
-        face = frame[y:y+h, x:x+w]
+        face = nuur_tasalbar_beldeh(frame, x, y, w, h)
+        if face is None:
+            continue
 
         try:
             rep = DeepFace.represent(
@@ -167,6 +253,10 @@ class App:
         self.running = False
         self.cap = None
         self.db = model_achaalah()
+        print(
+            f"Recognition settings -> threshold: {TANILT_BOSGO:.2f}, margin: {YALGAA_BOSGO:.2f}, "
+            f"topk: {TOPK_DUNDAJ_HEMJEE}, min_face: {MIN_NUUR_HEMJEE}"
+        )
 
         # ===== CARD =====
         self.card = tk.Frame(self.root, bg="#2a0a3d")
@@ -297,6 +387,5 @@ class App:
         self.root.mainloop()
 
 
-# ================= RUN =================
 if __name__ == "__main__":
     App().run()

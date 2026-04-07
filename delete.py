@@ -9,8 +9,7 @@ ZURAG_ORGOTGOLUUD = (".jpg", ".jpeg", ".png")
 
 
 def burtgeltei_humuus_haruulah():
-    # Burtgeltei humuusiig niit zurgiin tootoi ni haruulna.
-    if not os.path.exists(BAAZ_HAVTAS):
+    if not os.path.exists(BAAZ_HAVTAS):  
         print("Burtgeltei hun baihgui.")
         return []
 
@@ -37,7 +36,7 @@ def burtgeltei_humuus_haruulah():
 
 
 def modeloos_hun_hasah(hunii_ner):
-    # ZAGVAR_FILE-aas songoson huniin embedding muruudiig hasna.
+
     if not os.path.exists(ZAGVAR_FILE):
         return
 
@@ -75,7 +74,6 @@ def huniig_ustgah(hunii_ner):
 
 
 def ustgalt_ajilluulah():
-    # CLI menu-r huniig songoj ustgana.
     while True:
         humuusiin_jagsaalt = burtgeltei_humuus_haruulah()
         if not humuusiin_jagsaalt:
@@ -101,7 +99,6 @@ def ustgalt_ajilluulah():
                 print("Tsutslalaa.")
         else:
             print("Buruu dugaar!")
-
 
 if __name__ == "__main__":
     ustgalt_ajilluulah()

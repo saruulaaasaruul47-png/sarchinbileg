@@ -4,8 +4,6 @@ import tkinter as tk
 import cv2
 from PIL import Image, ImageTk
 
-
-# ================= CONFIG =================
 BAAZ_HAVTAS = "database"
 NUUR_ILRUULEGCH = cv2.CascadeClassifier(
     cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
@@ -27,8 +25,6 @@ def env_bool_unshih(tulhuur_ner, anhdagch_utga=True):
         return anhdagch_utga
     return tuuhii_utga.strip().lower() in ("1", "true", "yes", "on")
 
-
-# ================= CAMERA =================
 def kamer_neeh():
     ashiglah_backenduud = [cv2.CAP_ANY]
     if os.name == "nt":
@@ -84,8 +80,6 @@ def hamgiin_tom_nuur_oloh(kadr, hamgiin_baga_hemjee=80):
     nuur_tasalbar = cv2.resize(nuur_tasalbar, (160, 160))
     return nuur_tasalbar, (x1, y1, x2 - x1, y2 - y1)
 
-
-# ================= GUI =================
 class App:
     def __init__(self):
         self.root = tk.Tk()

@@ -12,32 +12,31 @@ NUUR_ILRUULEGCH = cv2.CascadeClassifier(
     cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
 )
 
-
 def env_too_unshih(tulhuur_ner, anhdagch_utga, hamgiin_baga=1):
-    # Env-s integer unshina; buruu bol anhdagch utga avna.
+
     tuuhii_utga = os.getenv(tulhuur_ner, str(anhdagch_utga))
     try:
         too_utga = int(tuuhii_utga)
     except ValueError:
         too_utga = anhdagch_utga
-    return max(hamgiin_baga, too_utga)
+    return max(hamgiin_baga, too_utga)  
 
 
 def env_bool_unshih(tulhuur_ner, anhdagch_utga=False):
     # Env-s bool unshina.
     tuuhii_utga = os.getenv(tulhuur_ner)
-    if tuuhii_utga is None:
+    if tuuhii_utga is None: 
         return anhdagch_utga
     return tuuhii_utga.strip().lower() in ("1", "true", "yes", "on")
 
 
 def hamgiin_tom_nuur_oloh(zurag, hamgiin_baga_hemjee=80):
-    # Zuragnaas hamgiin tom nuuriig olj, 160x160 bolgon butsaana.
+
     saaral_zurag = cv2.cvtColor(zurag, cv2.COLOR_BGR2GRAY)
     ilersen_nuuruud = NUUR_ILRUULEGCH.detectMultiScale(
         saaral_zurag,
         scaleFactor=1.1,
-        minNeighbors=5,
+        minNeighbors=6,
         minSize=(hamgiin_baga_hemjee, hamgiin_baga_hemjee),
     )
 
@@ -61,7 +60,7 @@ def hamgiin_tom_nuur_oloh(zurag, hamgiin_baga_hemjee=80):
 
 
 def surgaltad_nuur_beldeh(zurag, hamgiin_baga_hemjee=80, albadan_ilruuleh=False):
-    # Training-d oroh nuuriig beltgene.
+
     if zurag is None:
         return None
 
@@ -78,11 +77,11 @@ def surgaltad_nuur_beldeh(zurag, hamgiin_baga_hemjee=80, albadan_ilruuleh=False)
 
 
 def embedding_vector_bolgoh(embedding_zuil):
-    # Embedding-g float32 normalize hiisen 1D list bolgono.
+    #1 hemjeest bolgono
     vector = np.asarray(embedding_zuil, dtype=np.float32).reshape(-1)
     if vector.size == 0:
         return None
-
+    
     norm_utga = float(np.linalg.norm(vector))
     if norm_utga == 0:
         return None
